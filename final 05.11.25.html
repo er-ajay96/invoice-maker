@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>OM PRAKASH - TAX INVOICE (v9 + Supabase Fixed)</title>
+
+<!-- XLSX -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+<!-- Google API Client -->
+<script src="https://apis.google.com/js/api.js"></script>
+
+<style>
+/* === Base layout === */
+body {
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  margin: 0;
+  background: #eceff1;
+  color: #222;
+}
+
+.invoice-container {
+  width: 210mm;
+  min-height: 297mm;
+  margin: 24px auto;
+  background: #fefefe;
+  border-radius: 14px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  padding: 18mm;
+  transition: 0.3s ease-in-out;
+}
+
+.invoice-container:hover {
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.18);
+}
+
+/* === Header === */
+.header {
+  text-align: center;
+  line-height: 1.3;
+  color: #2e3b4e;
+}
+.header h1 {
+  color: #004b8d;
+  font-size: 28px;
+  letter-spacing: 0.5px;
+  margin: 4px 0;
+}
+.header h2 {
+  margin: 0;
+  font-size: 20px;
+  color: #222;
+}
+.header .meta-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10pt;
+  color: #555;
+}
+.header .sub {
+  font-style: italic;
+  color: #666;
+  font-size: 10pt;
+}
+
+.status-label {
+  color: #006bb3;
+  font-style: italic;
+  margin-top: 6px;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+hr {
+  border: none;
+  height: 1px;
+  background: linear-gradient(to right, transparent, #bbb, transparent);
+  margin: 12px 0;
+}
+
+/* === Info grid === */
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 6px;
+  font-size: 10pt;
+  margin-top: 8px;
+}
+.info-grid div {
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 6px 8px;
+  background: #f9fbfc;
+  box-shadow: inset 0 0 2px rgba(0, 0, 0, 0.05);
+}
+
+/* === Work Description === */
+#workName {
+  width: 100%;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  padding: 8px;
+  margin-top: 8px;
+  font-size: 10pt;
+  min-height: 48px;
+  resize: vertical;
+  box-sizing: border-box;
+  background: #fdfdfd;
+  transition: box-shadow 0.2s;
+}
+#workName:focus {
+  box-shadow: 0 0 0 2px #0077cc33;
+  outline: none;
+}
+
+/* === Table === */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  font-size: 9pt;
+  border-radius: 10px;
+  overflow: hidden;
+}
+th, td {
+  border: 1px solid #ccc;
+  padding: 6px 4px;
+  text-align: center;
+  vertical-align: middle;
+}
+th {
+  background: #004b8d;
+  color: #fff;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+}
+tr:nth-child(even) td {
+  background: #f9fbfc;
+}
+tr:hover td {
+  background: #f0f6ff;
+}
+.section-row td {
+  background: #e8f1fb;
+  font-weight: bold;
+  text-align: left;
+}
+
+/* === Inputs and textareas inside table === */
+input, textarea, select {
+  border: none;
+  font-family: inherit;
+  font-size: inherit;
+  width: 100%;
+  background: transparent;
+  text-align: center;
+  color: #222;
+}
+textarea.desc {
+  text-align: left;
+  resize: vertical;
+}
+
+/* === Buttons === */
+.controls-group {
+  margin: 8px 0;
+  padding: 8px 0;
+  border-bottom: 1px solid #ddd;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+}
+.controls-group select {
+  border-radius: 8px;
+  border: 1px solid #bbb;
+  padding: 6px 8px;
+  background: #fff;
+}
+
+.controls-group button {
+  border: none;
+  padding: 8px 14px;
+  cursor: pointer;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
+  font-weight: 500;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+}
+
+.controls-group button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+}
+
+.btn-primary { background: #0056b3; }
+.btn-primary:hover { background: #004494; }
+
+.btn-secondary { background: #546e7a; }
+.btn-secondary:hover { background: #455a64; }
+
+.btn-success { background: #2e7d32; }
+.btn-success:hover { background: #1b5e20; }
+
+.btn-warning { background: #f9a825; color: #222; }
+.btn-warning:hover { background: #f57f17; }
+
+.btn-danger { background: #c62828; }
+.btn-danger:hover { background: #8e0000; }
+
+/* === Totals section === */
+.totals table {
+  width: 100%;
+  border: none;
+  margin-top: 16px;
+  font-size: 10pt;
+}
+.totals th {
+  text-align: left;
+  background: none;
+  color: #004b8d;
+  font-weight: 600;
+}
+.totals td {
+  text-align: right;
+  font-weight: 600;
+  color: #111;
+  border-bottom: 1px solid #ddd;
+  padding-right: 12px;
+}
+
+/* === Footer === */
+.footer {
+  margin-top: 20px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 10pt;
+  color: #333;
+  border-top: 1px solid #ccc;
+  padding-top: 8px;
+}
+
+/* === Toast === */
+.toast {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #333;
+  color: #fff;
+  padding: 10px 18px;
+  border-radius: 6px;
+  opacity: 0;
+  transition: all .25s ease;
+  z-index: 9999;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.25);
+  font-weight: 500;
+  letter-spacing: 0.3px;
+}
+.toast.show {
+  opacity: 1;
+  bottom: 32px;
+}
+.toast.error { background: #c62828; }
+.toast.warning { background: #f9a825; color: #222; }
+.toast.success { background: #2e7d32; }
+
+/* === Developer Info === */
+.developer-info {
+  margin-top: 12px;
+  text-align: center;
+  font-size: 9pt;
+  color: #800000; /* maroon */
+  font-style: italic;
+  letter-spacing: 0.3px;
+}
+.developer-info a {
+  color: #800000;
+  text-decoration: none;
+  font-weight: 500;
+}
+.developer-info a:hover {
+  text-decoration: underline;
+}
+
+
+/* === Print (clean professional) === */
+/* === Print (clean professional) === */
+@media print {
+  body {
+    background: #fff !important;
+    margin: 0;
+  }
+.developer-info {
+    display: none !important;
+  }
+
+  .invoice-container {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 10mm !important;
+    margin: 0 !important;
+  }
+
+  /* Hide UI controls and 'Currently Open' text */
+  .controls-group,
+  .delete-btn,
+  #fileInput,
+  #fileList,
+  button,
+  th:nth-child(9),
+  td:nth-child(9),
+  #statusLabel {
+    display: none !important;
+  }
+
+  /* Hide select but show its chosen value as text */
+  select.unit {
+    display: none !important;
+  }
+
+  td[data-unit]:not([data-unit=""])::after {
+    content: attr(data-unit);
+    display: block;
+    text-align: center;
+    font-size: 9pt;
+    color: #000;
+  }
+
+  /* Simplify fields for printing */
+  textarea, input {
+    border: none !important;
+    resize: none !important;
+    overflow: visible !important;
+    background: transparent !important;
+    color: #000 !important;
+  }
+}
+
+</style>
+
+
+<script>
+/* ===========================
+   SUPABASE Initialization (fixed naming)
+   =========================== */
+const SUPABASE_URL = "https://xpidznxerbvlzddqhyrv.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhwaWR6bnhlcmJ2bHpkZHFoeXJ2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjIwMTg0NjEsImV4cCI6MjA3NzU5NDQ2MX0._AjblCm0MA4RNW_vmIf8AjpzPila9jdZ2XbEWTcL0yk";
+const BUCKET = 'invoices'; // ensure this bucket exists in Supabase
+
+
+
+// Ensure library loaded
+if(!window.supabase){
+  console.warn('Supabase library not found. Cloud features will be disabled.');
+}
+
+// create client safely
+const sb = (window.supabase) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
+
+// Track unsaved changes
+window.unsavedChanges = false;
+
+/* ===========================
+   Helpers
+   =========================== */
+function showToast(msg,type='success'){
+  const t=document.createElement('div');
+  t.className='toast '+type;
+  t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.classList.add('show'),100);
+  setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),300);},3200);
+}
+
+// sanitize filename to remove unsupported characters and ensure .json extension
+function sanitizeFilename(name){
+  if(!name || typeof name !== 'string') return '';
+  // remove leading/trailing whitespace
+  let n = name.trim();
+  // replace any characters not allowed in file names with underscore
+  // allow letters, numbers, dash, underscore, dot
+  n = n.replace(/[^a-zA-Z0-9-_\.]/g, '_');
+  // remove repeated dots
+  n = n.replace(/\.{2,}/g, '.');
+  // ensure it doesn't start with dot
+  if(n.startsWith('.')) n = n.replace(/^\.+/, '');
+  if(!n) return '';
+  // ensure .json extension
+  if(!n.toLowerCase().endsWith('.json')) n = n + '.json';
+  return n;
+}
+
+/* ===========================
+   Calculation and table logic (unchanged)
+   =========================== */
+/* ===========================
+   Fixed Recalculate Logic
+   =========================== */
+function recalcTotals() {
+  // Old function kept for compatibility; calls full recalculation
+  recalculateAll();
+}
+
+function numberToWords(num) {
+  if (num === 0) return "Zero Rupees Only";
+
+  const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven",
+    "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+  const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+
+  function toWords(n) {
+    if (n < 20) return ones[n];
+    if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 ? " " + ones[n % 10] : "");
+    if (n < 1000) return ones[Math.floor(n / 100)] + " Hundred" + (n % 100 ? " " + toWords(n % 100) : "");
+    if (n < 100000) return toWords(Math.floor(n / 1000)) + " Thousand" + (n % 1000 ? " " + toWords(n % 1000) : "");
+    if (n < 10000000) return toWords(Math.floor(n / 100000)) + " Lakh" + (n % 100000 ? " " + toWords(n % 100000) : "");
+    return toWords(Math.floor(n / 10000000)) + " Crore" + (n % 10000000 ? " " + toWords(n % 10000000) : "");
+  }
+
+  const rupees = Math.floor(num);
+  const paise = Math.round((num - rupees) * 100);
+
+  let result = toWords(rupees) + " Rupees";
+  if (paise > 0) result += " and " + toWords(paise) + " Paise";
+  return result + " Only";
+}
+
+// New robust calculation that recomputes each row and totals
+function recalculateAll() {
+  const rows = document.querySelectorAll('#invoiceBody tr');
+  let taxable = 0;
+
+  rows.forEach(r => {
+    if (r.classList.contains('section-row')) return;
+
+    const qtyEl = r.querySelector('.qty');
+    const priceEl = r.querySelector('.price');
+    const rateEl = r.querySelector('.rate');
+    const amountEl = r.querySelector('.amount');
+
+    const qty = parseFloat(qtyEl?.value || 0) || 0;
+    const price = parseFloat(priceEl?.value || 0) || 0;
+
+    // Calculate rate and amount
+    const rate = +(price * 1.18).toFixed(2);
+    const amount = +(qty * rate).toFixed(2);
+
+    if (rateEl) rateEl.value = isFinite(rate) ? rate.toFixed(2) : '';
+    if (amountEl) amountEl.value = isFinite(amount) ? amount.toFixed(2) : '';
+
+    taxable += isFinite(amount) ? amount : 0;
+  });
+
+  const gst = +(taxable * 0.18).toFixed(2);
+const gross = taxable + gst;
+
+// Round off
+const rounded = Math.round(gross);
+const roundOff = +(rounded - gross).toFixed(2);
+
+// Update UI
+document.getElementById('taxableAmt').innerText = taxable.toFixed(2);
+document.getElementById('gstAmt').innerText = gst.toFixed(2);
+document.getElementById('roundOff').innerText = roundOff.toFixed(2);
+document.getElementById('grandAmt').innerText = rounded.toFixed(0);
+
+// ✅ Convert rounded total into words
+document.getElementById('amountWords').innerText = numberToWords(rounded);
+
+showToast('Recalculated successfully', 'success');
+
+}
+
+function addRow(){
+  const tbody=document.getElementById('invoiceBody');
+  const idx = tbody.querySelectorAll('tr[data-row]').length + 1;
+  const tr=document.createElement('tr');
+  tr.setAttribute('data-row','1');
+  tr.innerHTML = `
+    <td><input class="srno" value="${idx}"></td>
+    <td><textarea class="desc"></textarea></td>
+    <td><input class="qty" oninput="updateRow(this)"></td>
+    <td>
+      <select class="unit">
+        <option value="">--Select--</option>
+        <option value="Mtr">Mtr</option>
+        <option value="KG">KG</option>
+        <option value="No">No</option>
+        <option value="Set">Set</option>
+        <option value="Job">Job</option>
+        <option value="PKM">PKM</option>
+        <option value="Pair">Pair</option>
+        <option value="Box">Box</option>
+        <option value="Ltr">Ltr</option>
+        <option value="Sqm">Sqm</option>
+        <option value="Day">Day</option>
+      </select>
+    </td>
+    <td><input class="price" oninput="updateRow(this)"></td>
+    <td><input class="gst" value="18%" readonly></td>
+    <td><input class="rate" readonly></td>
+    <td><input class="amount" readonly></td>
+    <td><button class="delete-btn btn-danger" onclick="deleteRow(this)" style="background:#dc3545;color:#fff;border:none;border-radius:3px;padding:4px 6px;">X</button></td>`;
+  tbody.appendChild(tr);
+}
+
+function addHeader(){
+  const tbody=document.getElementById('invoiceBody');
+  const tr=document.createElement('tr');
+  tr.classList.add('section-row');
+  tr.innerHTML = `<td colspan="9"><div style="display:flex;justify-content:space-between;align-items:center;"><input value="Supply part :- " style="width:95%;border:none;"><button class="delete-btn btn-danger" onclick="deleteHeader(this)" style="background:#dc3545;color:#fff;border:none;border-radius:3px;padding:2px 6px;">X</button></div></td>`;
+  tbody.appendChild(tr);
+}
+
+function deleteHeader(btn){ btn.closest('tr')?.remove(); showToast('Header deleted','success'); }
+function deleteRow(btn){ btn.closest('tr')?.remove(); recalcTotals(); showToast('Row deleted','success'); }
+
+function updateRow(el){
+  const tr=el.closest('tr');
+  const qty = parseFloat(tr.querySelector('.qty')?.value||0) || 0;
+  const price = parseFloat(tr.querySelector('.price')?.value||0) || 0;
+  const rate = +(price * 1.18).toFixed(2);
+  const amount = +(qty * rate).toFixed(2);
+  tr.querySelector('.rate').value = rate.toFixed(2);
+  tr.querySelector('.amount').value = amount.toFixed(2);
+  recalcTotals();
+}
+
+// Keep selected Unit text visible for print
+document.addEventListener('change', e => {
+  if (e.target.classList.contains('unit')) {
+    const td = e.target.closest('td');
+    if (td) td.setAttribute('data-unit', e.target.value || '');
+  }
+});
+
+/* ===========================
+   Gather / Load invoice data
+   =========================== */
+function gatherInvoiceData(){
+  const infoEls = document.querySelectorAll('.info-grid div');
+  const info = {};
+  infoEls.forEach(div=>{
+    const key = div.querySelector('b')?.innerText.replace(':','').trim() || '';
+    const input = div.querySelector('input');
+    info[key] = input ? input.value : '';
+  });
+  const work = document.getElementById('workName').value || '';
+  const items = [];
+  document.querySelectorAll('#invoiceBody tr').forEach(tr=>{
+    if(tr.classList.contains('section-row')){
+      items.push({type:'header', text: tr.querySelector('input')?.value || ''});
+    } else {
+      items.push({
+        type:'row',
+        srno: tr.querySelector('.srno')?.value || '',
+        desc: tr.querySelector('.desc')?.value || '',
+        qty: tr.querySelector('.qty')?.value || '',
+        unit: tr.querySelector('.unit')?.value || '',
+        price: tr.querySelector('.price')?.value || '',
+        gst: tr.querySelector('.gst')?.value || '',
+        rate: tr.querySelector('.rate')?.value || '',
+        amount: tr.querySelector('.amount')?.value || ''
+      });
+    }
+  });
+  const totals = {
+    taxable: document.getElementById('taxableAmt').innerText,
+    gst: document.getElementById('gstAmt').innerText,
+    grand: document.getElementById('grandAmt').innerText
+  };
+  return {info, work, items, totals};
+}
+
+function loadInvoiceData(obj){
+  if(!obj) return;
+  document.querySelectorAll('.info-grid div').forEach(div=>{
+    const key = div.querySelector('b')?.innerText.replace(':','').trim();
+    const input = div.querySelector('input');
+    if(input && obj.info && obj.info.hasOwnProperty(key)) input.value = obj.info[key];
+  });
+  document.getElementById('workName').value = obj.work || '';
+  const tbody = document.getElementById('invoiceBody');
+  tbody.innerHTML = '';
+  (obj.items || []).forEach(it=>{
+    if(it.type === 'header'){
+      const tr=document.createElement('tr');
+      tr.classList.add('section-row');
+      tr.innerHTML = `<td colspan="9"><div style="display:flex;justify-content:space-between;align-items:center;"><input value="${(it.text||'')}" style="width:95%;border:none;"><button class="delete-btn btn-danger" onclick="deleteHeader(this)" style="background:#dc3545;color:#fff;border:none;border-radius:3px;padding:2px 6px;">X</button></div></td>`;
+      tbody.appendChild(tr);
+    } else {
+      const tr=document.createElement('tr'); tr.setAttribute('data-row','1');
+      tr.innerHTML = `<td><input class="srno" value="${it.srno||''}"></td>
+        <td><textarea class="desc">${it.desc||''}</textarea></td>
+        <td><input class="qty" value="${it.qty||''}" oninput="updateRow(this)"></td>
+       <td>
+  <select class="unit">
+    <option value="">--Select--</option>
+    <option value="Mtr" ${it.unit==='Mtr'?'selected':''}>Mtr</option>
+    <option value="KG" ${it.unit==='KG'?'selected':''}>KG</option>
+    <option value="No" ${it.unit==='No'?'selected':''}>No</option>
+    <option value="Set" ${it.unit==='Set'?'selected':''}>Set</option>
+    <option value="Job" ${it.unit==='Job'?'selected':''}>Job</option>
+    <option value="PKM" ${it.unit==='PKM'?'selected':''}>PKM</option>
+    <option value="Pair" ${it.unit==='Pair'?'selected':''}>Pair</option>
+    <option value="Box" ${it.unit==='Box'?'selected':''}>Box</option>
+    <option value="Ltr" ${it.unit==='Ltr'?'selected':''}>Ltr</option>
+    <option value="Sqm" ${it.unit==='Sqm'?'selected':''}>Sqm</option>
+    <option value="Day" ${it.unit==='Day'?'selected':''}>Day</option>
+  </select>
+</td>
+
+        <td><input class="price" value="${it.price||''}" oninput="updateRow(this)"></td>
+        <td><input class="gst" value="${it.gst||'18%'}"></td>
+        <td><input class="rate" value="${it.rate||''}"></td>
+        <td><input class="amount" value="${it.amount||''}"></td>
+        <td><button class="delete-btn btn-danger" onclick="deleteRow(this)" style="background:#dc3545;color:#fff;border:none;border-radius:3px;padding:4px 6px;">X</button></td>`;
+      tbody.appendChild(tr);
+      // ✅ Set data-unit attribute for print view
+const unitSelect = tr.querySelector('.unit');
+if (unitSelect) {
+  const td = unitSelect.closest('td');
+  if (td) td.setAttribute('data-unit', unitSelect.value || '');
+}
+
+    }
+  });
+  if(obj.totals){
+    document.getElementById('taxableAmt').innerText = obj.totals.taxable || '0.00';
+    document.getElementById('gstAmt').innerText = obj.totals.gst || '0.00';
+    document.getElementById('grandAmt').innerText = obj.totals.grand || '0.00';
+  }
+  recalcTotals();
+}
+
+/* ===========================
+   LocalStorage file list & UI
+   =========================== */
+function refreshFileList(){
+  const sel = document.getElementById('fileList');
+  sel.innerHTML = '<option value="">Available Files</option>';
+  const keys = Object.keys(localStorage).filter(k=>k!=='lastInvoiceNo').sort();
+  keys.forEach(k=>{
+    const opt = document.createElement('option'); opt.value = k; opt.textContent = k; sel.appendChild(opt);
+  });
+  updateStatusLabel('');
+  refreshFileListFromCloud();
+}
+
+async function refreshFileListFromCloud(){
+  if(!sb) return; // supabase not available
+  try{
+    const sel = document.getElementById('fileList');
+    const { data: files, error } = await sb.storage.from(BUCKET).list('', {limit:100, offset:0});
+    if(error) {
+      console.warn('list error', error);
+      return;
+    }
+    if(files && files.length){
+      files.forEach(f=>{
+        const name = f.name.replace('.json','');
+        if(!Array.from(sel.options).some(o => o.value === name)) {
+          const opt = document.createElement('option'); opt.value = name; opt.textContent = name; sel.appendChild(opt);
+        }
+      });
+    }
+  }catch(e){ console.warn('refreshFileListFromCloud', e); }
+}
+
+function updateStatusLabel(name){
+  const label = document.getElementById('statusLabel');
+  if(name) label.innerText = '📁 Currently Open: ' + name;
+  else label.innerText = '';
+}
+
+/* ===========================
+   Save / Open / Rename / Delete
+   =========================== */
+async function saveInvoice(){
+  const sel = document.getElementById('fileList');
+  let selected = sel.value;
+  const data = gatherInvoiceData();
+  const jsonStr = JSON.stringify(data, null, 2);
+  const blob = new Blob([jsonStr], { type: 'application/json' });
+
+  // Local save (existing or new)
+  if(selected){
+    localStorage.setItem(selected, jsonStr);
+    showToast('Saved (overwritten) '+selected,'success');
+    updateStatusLabel(selected);
+    refreshFileList();
+  } else {
+    const defaultName = 'invoice_' + (document.getElementById('invNo')?.value || '');
+    const name = prompt('Enter name for this invoice:', defaultName);
+    if(!name) return;
+    localStorage.setItem(name, jsonStr);
+    showToast('Saved as '+name,'success');
+    refreshFileList();
+    setTimeout(()=>{ document.getElementById('fileList').value = name; updateStatusLabel(name); },50);
+    selected = name;
+  }
+
+  // Upload JSON to Supabase Storage
+  if(!sb){
+    console.warn('Supabase client not initialized; skipping cloud upload.');
+    showToast('⚠️ Cloud not available','warning');
+    return;
+  }
+
+  try {
+    let fileName = sanitizeFilename(selected);
+    if(!fileName){
+      // fallback safe filename
+      fileName = 'invoice_' + Date.now() + '.json';
+    }
+
+    // ensure BUCKET looks valid
+    if(!BUCKET || typeof BUCKET !== 'string' || BUCKET.trim()===''){
+      throw new Error('Invalid storage bucket configured');
+    }
+
+    const uploadPath = fileName; // no leading slashes
+    const { data: uploadData, error } = await sb.storage.from(BUCKET).upload(uploadPath, blob, { upsert: true });
+    if(error) throw error;
+    console.info('Cloud upload success', uploadData);
+    showToast('✅ Also saved to Cloud (' + uploadPath + ')', 'success');
+    setTimeout(()=> refreshFileListFromCloud(), 400);
+    
+   
+
+  } catch (err) {
+    console.error('Cloud upload failed:', err);
+    // give user a helpful message including sanitized name
+    showToast('⚠️ Cloud save failed: ' + (err.message || err), 'warning');
+  }
+  
+  window.unsavedChanges = false;
+
+}
+
+async function openSelected(){
+  const sel = document.getElementById('fileList');
+  const name = sel.value;
+  if(!name){ showToast('Please select a file first','error'); return; }
+
+  // Try localStorage first
+  const raw = localStorage.getItem(name);
+  if(raw){
+    try {
+      const obj = JSON.parse(raw);
+      loadInvoiceData(obj);
+      updateStatusLabel(name);
+      showToast('Loaded '+name,'success');
+      return;
+    } catch(e){
+      console.warn('local parse failed', e);
+    }
+  }
+
+  // If not in localStorage or parse failed, try cloud
+  if(!sb){ showToast('Cloud not available','error'); return; }
+  try{
+    const fileName = sanitizeFilename(name);
+    const { data, error } = await sb.storage.from(BUCKET).download(fileName);
+    if(error) throw error;
+    const text = await data.text();
+    localStorage.setItem(name, text);
+    const obj = JSON.parse(text);
+    loadInvoiceData(obj);
+    updateStatusLabel(name);
+    showToast('Loaded from Cloud: '+name,'success');
+  }catch(err){
+    console.error('Open failed:', err);
+    showToast('Could not open file','error');
+  }
+}
+
+async function renameSelected(){
+  const sel = document.getElementById('fileList');
+  const name = sel.value;
+  if(!name){ showToast('Please select a file first','error'); return; }
+  const newName = prompt('Enter new name for selected file:', name);
+  if(!newName) return;
+
+  const raw = localStorage.getItem(name);
+  if(raw){
+    localStorage.removeItem(name);
+    localStorage.setItem(newName, raw);
+  }
+
+  if(!sb){
+    showToast('Renamed locally','success');
+    refreshFileList();
+    setTimeout(()=>{ document.getElementById('fileList').value = newName; updateStatusLabel(newName); },50);
+    return;
+  }
+
+  try{
+    const oldFile = sanitizeFilename(name);
+    const newFile = sanitizeFilename(newName);
+    // download (if exists)
+    const { data, error } = await sb.storage.from(BUCKET).download(oldFile);
+    if(!error && data){
+      const blob = await data.blob();
+      const { data: uploadData, error: uploadError } = await sb.storage.from(BUCKET).upload(newFile, blob, { upsert: true });
+      if(uploadError) throw uploadError;
+      const { error: removeError } = await sb.storage.from(BUCKET).remove([oldFile]);
+      if(removeError) console.warn('cloud remove old failed', removeError);
+      showToast('Renamed in Cloud too','success');
+    } else {
+      showToast('Renamed locally','success');
+    }
+  }catch(err){
+    console.warn('Cloud rename failed', err);
+    showToast('Rename partially completed','warning');
+  }
+  refreshFileList();
+  setTimeout(()=>{ document.getElementById('fileList').value = newName; updateStatusLabel(newName); },50);
+}
+
+async function deleteSelected(){
+  const sel = document.getElementById('fileList');
+  const name = sel.value;
+  if(!name){ showToast('Please select a file first','error'); return; }
+  const isConfirmed = prompt(`Type DELETE to confirm deletion of "${name}":`);
+  if(isConfirmed !== 'DELETE') {
+    showToast('Deletion cancelled.', 'warning');
+    return;
+  }
+
+  localStorage.removeItem(name);
+  showToast('Deleted '+name,'success');
+  refreshFileList();
+  updateStatusLabel('');
+
+  if(!sb) return;
+  try{
+    const fileName = sanitizeFilename(name);
+    const { error } = await sb.storage.from(BUCKET).remove([fileName]);
+    if(error) {
+      console.warn('cloud delete:', error);
+    } else {
+      showToast('Also deleted from Cloud','success');
+      refreshFileListFromCloud();
+    }
+  }catch(err){
+    console.warn('cloud delete exception', err);
+  }
+}
+
+/* ===========================
+   New Invoice / Print / Excel import/export
+   =========================== */
+function getLastInvoiceNo(){ return parseInt(localStorage.getItem('lastInvoiceNo')||'500',10); }
+function setLastInvoiceNo(n){ localStorage.setItem('lastInvoiceNo', String(n)); }
+
+async function newInvoice() {
+  // Check for unsaved changes
+  if (window.unsavedChanges) {
+    const choice = confirm("You have unsaved changes. Click OK to save before creating a new invoice.\nClick Cancel to discard unsaved data.");
+    if (choice) {
+      try {
+        await saveInvoice();
+        window.unsavedChanges = false;
+        showToast('Changes saved before creating new invoice', 'success');
+      } catch (err) {
+        showToast('Save failed. Aborting new invoice creation.', 'error');
+        return;
+      }
+    } else {
+      const discard = confirm("Discard current unsaved data and start a new blank invoice?");
+      if (!discard) {
+        showToast('New invoice creation cancelled', 'warning');
+        return;
+      }
+    }
+  }
+
+  // Proceed with creating new invoice
+  const last = getLastInvoiceNo();
+  const next = last + 1;
+  setLastInvoiceNo(next);
+  document.getElementById('invNo').value = next;
+  document.getElementById('invDate').valueAsDate = new Date();
+  document.querySelectorAll('.info-grid input').forEach(i=>{ 
+    if(i.id!=='invNo' && i.id!=='invDate') i.value=''; 
+  });
+  document.getElementById('workName').value = '';
+  document.getElementById('invoiceBody').innerHTML = '';
+  document.getElementById('taxableAmt').innerText='0.00';
+  document.getElementById('gstAmt').innerText='0.00';
+  document.getElementById('roundOff').innerText='0.00';
+  document.getElementById('grandAmt').innerText='0.00';
+  document.getElementById('amountWords').innerText='';
+  document.getElementById('fileList').value = '';
+  updateStatusLabel('');
+  addRow();
+  recalcTotals();
+  window.unsavedChanges = false;
+  showToast('New blank invoice created', 'success');
+}
+
+
+
+function clearInvoice() {
+  // Confirm before clearing
+  if (!confirm("Are you sure you want to clear all fields and rows from this invoice?")) return;
+
+  // Keep invoice number and date
+  const invNo = document.getElementById('invNo').value;
+  const invDate = document.getElementById('invDate').value;
+
+  // Clear all input fields except invNo and invDate
+  document.querySelectorAll('.info-grid input').forEach(i => {
+    if (i.id !== 'invNo' && i.id !== 'invDate') i.value = '';
+  });
+
+  // Clear work description
+  document.getElementById('workName').value = '';
+
+  // Clear invoice body
+  const tbody = document.getElementById('invoiceBody');
+  tbody.innerHTML = '';
+
+  // Clear totals
+  document.getElementById('taxableAmt').innerText = '0.00';
+  document.getElementById('gstAmt').innerText = '0.00';
+  document.getElementById('roundOff').innerText = '0.00';
+  document.getElementById('grandAmt').innerText = '0.00';
+  document.getElementById('amountWords').innerText = '';
+
+  // Add one blank row again
+  addRow();
+
+  // Reassign invoice number and date back
+  document.getElementById('invNo').value = invNo;
+  document.getElementById('invDate').value = invDate;
+
+  showToast('Invoice cleared successfully', 'success');
+}
+
+function printInvoice(){
+  const invNo = document.getElementById('invNo').value || '000';
+  const originalTitle = document.title;
+  document.title = 'invoice_' + invNo;
+  window.print();
+  setTimeout(() => { document.title = originalTitle; }, 100);
+}
+
+function exportExcel() {
+  try {
+    const wb = XLSX.utils.book_new();
+
+    // --- Invoice Info ---
+    const info = [];
+    document.querySelectorAll('.info-grid div').forEach(div => {
+      const label = div.querySelector('b')?.innerText.replace(':', '') || '';
+      const val = div.querySelector('input')?.value || '';
+      info.push([label, val]);
+    });
+    info.push(['Work Name', document.getElementById('workName').value || '']);
+    const wsInfo = XLSX.utils.aoa_to_sheet(info);
+    XLSX.utils.book_append_sheet(wb, wsInfo, 'Invoice Info');
+
+    // --- Items ---
+    const rows = [['Sr. No.', 'Description', 'Qty', 'Unit', 'Ex-Work Price', 'GST @18%', 'Rate (With GST)', 'Amount']];
+    document.querySelectorAll('#invoiceBody tr').forEach(tr => {
+      if (tr.classList.contains('section-row')) {
+        const txt = tr.querySelector('input')?.value || tr.innerText || '';
+        rows.push([txt, '', '', '', '', '', '', '']);
+      } else {
+        const srno = tr.querySelector('.srno')?.value || '';
+        const desc = tr.querySelector('.desc')?.value || '';
+        const qty = tr.querySelector('.qty')?.value || '';
+        const unit = tr.querySelector('.unit')?.value || ''; // ✅ fix here
+        const price = tr.querySelector('.price')?.value || '';
+        const gst = tr.querySelector('.gst')?.value || '';
+        const rate = tr.querySelector('.rate')?.value || '';
+        const amount = tr.querySelector('.amount')?.value || '';
+        rows.push([srno, desc, qty, unit, price, gst, rate, amount]);
+      }
+    });
+    const wsItems = XLSX.utils.aoa_to_sheet(rows);
+    XLSX.utils.book_append_sheet(wb, wsItems, 'Items');
+
+    // --- Totals ---
+   const totals = [
+  ['Taxable Amount', document.getElementById('taxableAmt').innerText || '0.00'],
+  ['GST @18%', document.getElementById('gstAmt').innerText || '0.00'],
+  ['Rounded Off', document.getElementById('roundOff').innerText || '0.00'],
+  ['G. TOTAL (Rounded)', document.getElementById('grandAmt').innerText || '0.00'],
+  ['Amount in Words', document.getElementById('amountWords').innerText || '']
+];
+
+
+    const wsTotals = XLSX.utils.aoa_to_sheet(totals);
+    XLSX.utils.book_append_sheet(wb, wsTotals, 'Totals');
+
+    // --- Save file ---
+    const invNo = document.getElementById('invNo').value || '0000';
+    const fname = 'Invoice_' + invNo + '.xlsx';
+    XLSX.writeFile(wb, fname);
+    showToast('Excel Exported Successfully', 'success');
+  } catch (e) {
+    console.error(e);
+    showToast('Error exporting Excel', 'error');
+  }
+}
+
+function importExcel(evt) {
+  const file = document.getElementById('fileInput').files[0];
+  if (!file) {
+    showToast('No file selected', 'error');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, { type: 'array' });
+
+      // --- Info Sheet ---
+      const infoSheet = wb.Sheets['Invoice Info'] || wb.Sheets[wb.SheetNames[0]];
+      const info = XLSX.utils.sheet_to_json(infoSheet, { header: 1 });
+      const infoObj = {};
+      info.forEach(r => { if (r && r.length >= 2) infoObj[r[0]] = r[1]; });
+      document.querySelectorAll('.info-grid div').forEach(div => {
+        const label = div.querySelector('b')?.innerText.replace(':', '') || '';
+        const input = div.querySelector('input');
+        if (input && infoObj.hasOwnProperty(label)) input.value = infoObj[label];
+      });
+      if (infoObj['Work Name']) document.getElementById('workName').value = infoObj['Work Name'];
+
+      // --- Items Sheet ---
+      const itemsSheet = wb.Sheets['Items'] || wb.Sheets[wb.SheetNames[1]];
+      const items = XLSX.utils.sheet_to_json(itemsSheet, { header: 1 });
+      const tbody = document.getElementById('invoiceBody');
+      tbody.innerHTML = '';
+
+      for (let i = 1; i < items.length; i++) {
+        const r = items[i];
+        if (!r) continue;
+
+        if (r[0] !== undefined && r[0] !== '' && !isNaN(r[0])) {
+          const tr = document.createElement('tr'); tr.setAttribute('data-row', '1');
+          tr.innerHTML = `
+            <td><input class="srno" value="${r[0] || ''}"></td>
+            <td><textarea class="desc">${r[1] || ''}</textarea></td>
+            <td><input class="qty" value="${r[2] || ''}" oninput="updateRow(this)"></td>
+            <td>
+              <select class="unit">
+                <option value="">--Select--</option>
+                <option value="Mtr" ${r[3] === 'Mtr' ? 'selected' : ''}>Mtr</option>
+                <option value="KG" ${r[3] === 'KG' ? 'selected' : ''}>KG</option>
+                <option value="No" ${r[3] === 'No' ? 'selected' : ''}>No</option>
+                <option value="Set" ${r[3] === 'Set' ? 'selected' : ''}>Set</option>
+                <option value="Job" ${r[3] === 'Job' ? 'selected' : ''}>Job</option>
+                <option value="PKM" ${r[3] === 'PKM' ? 'selected' : ''}>PKM</option>
+                <option value="Pair" ${r[3] === 'Pair' ? 'selected' : ''}>Pair</option>
+                <option value="Box" ${r[3] === 'Box' ? 'selected' : ''}>Box</option>
+                <option value="Ltr" ${r[3] === 'Ltr' ? 'selected' : ''}>Ltr</option>
+                <option value="Sqm" ${r[3] === 'Sqm' ? 'selected' : ''}>Sqm</option>
+                <option value="Day" ${r[3] === 'Day' ? 'selected' : ''}>Day</option>
+              </select>
+            </td>
+            <td><input class="price" value="${r[4] || ''}" oninput="updateRow(this)"></td>
+            <td><input class="gst" value="${r[5] || '18%'}"></td>
+            <td><input class="rate" value="${r[6] || ''}"></td>
+            <td><input class="amount" value="${r[7] || ''}"></td>
+            <td><button class="delete-btn btn-danger" onclick="deleteRow(this)" style="background:#dc3545;color:#fff;border:none;border-radius:3px;padding:4px 6px;">X</button></td>`;
+          tbody.appendChild(tr);
+        } else if (r[0]) {
+          const tr = document.createElement('tr'); tr.classList.add('section-row');
+          tr.innerHTML = `<td colspan="9"><div style="display:flex;justify-content:space-between;align-items:center;"><input value="${r[0] || ''}" style="width:95%;border:none;"><button class="delete-btn btn-danger" onclick="deleteHeader(this)" style="background:#dc3545;color:#fff;border:none;border-radius:3px;padding:2px 6px;">X</button></div></td>`;
+          tbody.appendChild(tr);
+        }
+      }
+
+      // --- Totals ---
+      const totalsSheet = wb.Sheets['Totals'] || wb.Sheets[wb.SheetNames[2]];
+      if (totalsSheet) {
+        const ttl = XLSX.utils.sheet_to_json(totalsSheet, { header: 1 });
+        ttl.forEach(row => {
+          if (!row || row.length < 2) return;
+          if (row[0] === 'Taxable Amount') document.getElementById('taxableAmt').innerText = row[1];
+if (row[0] === 'GST @18%') document.getElementById('gstAmt').innerText = row[1];
+if (row[0] === 'Rounded Off') document.getElementById('roundOff').innerText = row[1];
+if (row[0] === 'G. TOTAL (Rounded)') document.getElementById('grandAmt').innerText = row[1];
+if (row[0] === 'Amount in Words') document.getElementById('amountWords').innerText = row[1];
+
+        });
+      }
+      recalcTotals();
+      showToast('Excel Imported Successfully', 'success');
+    } catch (err) {
+      console.error(err);
+      showToast('Error importing Excel', 'error');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+
+function triggerImport(){ document.getElementById('fileInput').click(); }
+function fileSelectionChanged(sel){ const name = sel.value; updateStatusLabel(name || ''); }
+
+/* ===========================
+   Cloud Sync: list + download into localStorage
+   =========================== */
+async function syncFromCloud(){
+  if(!sb){ showToast('Cloud not configured','error'); return; }
+  try{
+    const { data: files, error } = await sb.storage.from(BUCKET).list('', { limit: 250 });
+    if(error) throw error;
+    if(!files || !files.length){ showToast('No invoices found in Cloud','warning'); return; }
+    for(const file of files){
+      try{
+        const { data, error:dlErr } = await sb.storage.from(BUCKET).download(file.name);
+        if(dlErr) { console.warn('download err', file.name, dlErr); continue; }
+        const text = await data.text();
+        const name = file.name.replace('.json','');
+        try { JSON.parse(text); } catch(e) { console.warn('invalid json in cloud file', file.name); continue; }
+        localStorage.setItem(name, text);
+      }catch(errItem){ console.warn('Failed fetching', file.name, errItem); }
+    }
+    refreshFileList();
+    showToast('Cloud data synced locally','success');
+  }catch(err){
+    console.error('Cloud sync failed:', err);
+    showToast('Sync failed','error');
+  }
+}
+
+/* ===========================
+   Initialization + events
+   =========================== */
+window.addEventListener('load', function(){
+  const last = getLastInvoiceNo();
+  if(last && last >= 501) document.getElementById('invNo').value = last;
+  else { setLastInvoiceNo(501); document.getElementById('invNo').value = 501; }
+  if(!document.getElementById('invDate').value) document.getElementById('invDate').valueAsDate = new Date();
+  refreshFileList();
+  addRow();
+  recalcTotals();
+  document.getElementById('fileInput').addEventListener('change', importExcel);
+  document.addEventListener('input', function(e){
+    if(e.target.classList.contains('desc')){
+      e.target.style.height = 'auto';
+      e.target.style.height = (e.target.scrollHeight) + 'px';
+    }
+  });
+});
+
+document.addEventListener('input', () => {
+  window.unsavedChanges = true;
+});
+document.addEventListener('change', () => {
+  window.unsavedChanges = true;
+});
+
+</script>
+</head>
+<body>
+<div class="invoice-container">
+  <div class="header">
+    <div class="meta-line"><span>Lic No: A-1132</span><span>Original Copy</span><span>Mob.No. 82194-85545</span></div>
+    <h1>OM PRAKASH</h1>
+    <h2>TAX INVOICE</h2>
+    <div class="status-label" id="statusLabel"></div>
+    <div>GSTIN: 02CEYPP7297A1Z1</div>
+    <div class="sub">(HP Govt. Approved 'A' Class Govt. Electrical Contractor & Supplier)</div>
+    <div>VPO Leda, Sub. Tehsil Rewalsar, Distt. Mandi (H.P.)-175036</div>
+  </div>
+  <hr>
+  
+  <div class="controls-group file-actions">
+    <select id="fileList" onchange="fileSelectionChanged(this)"><option value="">Available Files</option></select>
+    <button class="btn-primary" onclick="newInvoice()"><i class="fas fa-file"></i> New File</button>
+    <button class="btn-primary" onclick="openSelected()"><i class="fas fa-folder-open"></i> Open</button>
+    <button class="btn-primary" onclick="saveInvoice()"><i class="fas fa-save"></i> Save</button>
+    <button class="btn-secondary" onclick="renameSelected()"><i class="fas fa-edit"></i> Rename</button>
+    <button class="btn-danger" onclick="deleteSelected()"><i class="fas fa-trash-alt"></i> Delete</button>
+  </div>
+
+  <div class="controls-group io-actions">
+    <button class="btn-warning" onclick="exportExcel()"><i class="fas fa-file-excel"></i> Export Excel</button>
+    <button class="btn-warning" onclick="triggerImport()"><i class="fas fa-file-import"></i> Import Excel</button>
+    <input type="file" id="fileInput" style="display:none;" accept=".xlsx,.xls" />
+    <button class="btn-success" onclick="syncFromCloud()"><i class="fas fa-cloud-download-alt"></i> Sync From Cloud</button>
+  </div>
+
+  <div class="controls-group print-action">
+    <button class="btn-secondary" onclick="printInvoice()"><i class="fas fa-print"></i> Print</button>
+  </div>
+
+  <div class="info-grid">
+    <div><b>Invoice No:</b> <input id="invNo" /></div>
+    <div><b>Date:</b> <input id="invDate" type="date" /></div>
+    <div><b>Place of Supply:</b> <input id="place" /></div>
+    <div><b>Billed To:</b> <input id="billedTo" value="Assistant Engineer HPSEBL Rewalsar" /></div>
+    <div><b>Shipped To:</b> <input id="shippedTo" value="Assistant Engineer HPSEBL Rewalsar" /></div>
+    <div><b>Reverse Charge:</b> <input id="reverseCharge" value="N" /></div>
+    <div><b>PO/Tender No:</b> <input id="poTender" value="MED/R-39/2025-26" /></div>
+    <div><b>Work Ref:</b> <input id="workRef" value="TS No:-181/2024-25 WBS No:-32100426-001-MND-M-L-010" /></div>
+    <div><b>Vendor ID:</b> <input id="vendorId" value="2000009289" /></div>
+  </div>
+
+  <textarea id="workName" placeholder="Work Description..." rows="3"></textarea>
+
+  <table id="invoiceTable">
+    <thead>
+      <tr><th>Sr. No.</th><th>Description</th><th>Qty</th><th>Unit</th><th>Ex-Work Price</th><th>GST @18%</th><th>Rate (With GST)</th><th>Amount</th><th class="delete-btn">Action</th></tr>
+    </thead>
+    <tbody id="invoiceBody"></tbody>
+  </table>
+  
+  <div class="controls-group table-actions">
+  <button class="btn-success" onclick="addRow()"><i class="fas fa-plus-circle"></i> New Row</button>
+  <button class="btn-success" onclick="addHeader()"><i class="fas fa-heading"></i> Add Header</button>
+  <button class="btn-warning" onclick="recalculateAll()"><i class="fas fa-calculator"></i> Recalculate</button>
+  <button class="btn-secondary" onclick="clearInvoice()"><i class="fas fa-eraser"></i> Clear Invoice</button>
+</div>
+
+
+  <div class="totals">
+    <table>
+     <tr><th>Taxable Amount</th><td id="taxableAmt">0.00</td></tr>
+<tr><th>GST @18%</th><td id="gstAmt">0.00</td></tr>
+<tr><th>Rounded Off</th><td id="roundOff">0.00</td></tr>
+<tr><th>G. TOTAL (Rounded)</th><td id="grandAmt">0.00</td></tr>
+<tr><th>Amount in Words</th><td id="amountWords"></td></tr>
+
+
+    </table>
+  </div>
+
+  <div class="footer" style="margin-top:12px;display:flex;justify-content:space-between;">
+    <div>Bank Details:<br>Canara Bank, Sundernagar<br>A/C NO: 4710201000077<br>IFSC CODE: CNRB0004710</div>
+    <div style="text-align:right;">For <b>OM PRAKASH</b><br><br>(Authorised Signatory)</div>
+  </div>
+</div>
+<div class="developer-info">
+  <span>💻 Developed by <b>Er. Ajay Kumar</b></span>
+  <span>| Email: <a href="mailto:ajaydeveloper@email.com">er.ajay96@gmail.com</a></span>
+  <span>| Version: v9.1 (2025)</span>
+</div>
+
+</body>
+</html>
